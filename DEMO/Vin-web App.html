@@ -23,12 +23,10 @@
     .muted{color:#666;font-size:13px}
     .hidden{display:none}
     .center{display:flex;justify-content:center;align-items:center}
-    /* small helpers */
     .inline{display:inline-block}
     .radio-row{display:flex;gap:12px;align-items:center}
     .success-badge{background:#ecfccb;color:#166534;padding:6px 10px;border-radius:999px;font-weight:700}
     .small{font-size:13px}
-    /* simple responsive */
     @media (max-width:480px){.card{padding:18px}}
   </style>
 </head>
@@ -40,10 +38,8 @@
       <p class="lead">Enter email and password to proceed (no backend — client-only demo).</p>
       <label for="email">Email</label>
       <input id="email" type="email" placeholder="you@example.com" required />
-
       <label for="password">Password</label>
       <input id="password" type="password" placeholder="password" required />
-
       <div class="actions">
         <button id="loginBtn">Login</button>
         <button class="secondary" id="demoCredsBtn">Use demo creds</button>
@@ -120,7 +116,6 @@
         <button class="secondary" id="logout">Logout</button>
       </div>
     </section>
-
   </div>
 
   <script>
@@ -130,7 +125,6 @@
     const vinView = document.getElementById('vinView');
     const successView = document.getElementById('successView');
 
-    // inputs
     const emailInput = document.getElementById('email');
     const passwordInput = document.getElementById('password');
     const loginBtn = document.getElementById('loginBtn');
@@ -152,7 +146,6 @@
     const newEntry = document.getElementById('newEntry');
     const logout = document.getElementById('logout');
 
-    // tiny auth: check localStorage for "loggedIn" flag
     function setView(view){
       [loginView, aopView, vinView, successView].forEach(s=>s.classList.add('hidden'));
       view.classList.remove('hidden');
@@ -162,24 +155,20 @@
       return localStorage.getItem('loggedIn') === 'true';
     }
 
-    // init: if already logged in, show aop; else login
     window.addEventListener('load', ()=>{
       if(isLoggedIn()) setView(aopView);
       else setView(loginView);
     });
 
-    // Login action (no real auth) — just simple check
     loginBtn.addEventListener('click', ()=>{
       const email = emailInput.value.trim();
       const pass = passwordInput.value.trim();
-      if(!email || !pass){
-        alert('Please enter both email and password.');
-        return;
-      }
-      // store a simple flag — remember, this is client-side demo only
+      if(!email || !pass){ alert('Please enter both email and password.'); return; }
       localStorage.setItem('loggedIn','true');
       localStorage.setItem('userEmail', email);
       setView(aopView);
+      // ensure URL in browser is root (helps Netlify routing)
+      history.replaceState(null, '', '/');
     });
 
     demoCredsBtn.addEventListener('click', ()=>{
@@ -187,20 +176,11 @@
       passwordInput.value = 'demo123';
     });
 
-    // AOP button
-    aopBtn.addEventListener('click', ()=>{
-      if(!isLoggedIn()){setView(loginView); return}
-      // navigate to VIN page
-      setView(vinView);
-    });
+    aopBtn.addEventListener('click', ()=>{ if(!isLoggedIn()){setView(loginView); return} setView(vinView); history.replaceState(null, '', '/vin'); });
+    logoutFromAop.addEventListener('click', ()=>{ localStorage.clear(); setView(loginView); history.replaceState(null, '', '/'); });
+    backToAop.addEventListener('click', ()=>{ setView(aopView); history.replaceState(null, '', '/aop'); });
 
-    logoutFromAop.addEventListener('click', ()=>{ localStorage.clear(); setView(loginView); });
-
-    backToAop.addEventListener('click', ()=>{ setView(aopView); });
-
-    // Submit VIN details
     submitVin.addEventListener('click', ()=>{
-      // basic validation (make sure VIN and carName are provided)
       const vin = vinInput.value.trim();
       const dealer = dealerInput.value.trim();
       const date = dateInput.value;
@@ -213,19 +193,15 @@
       if(!carName){ alert('Please select car name.'); return; }
 
       const record = { vin, dealer, date, carName, carNumber, owner, location, savedAt: new Date().toISOString() };
-
-      // Save in localStorage as example
-      // We'll keep an array of submissions
       const submissions = JSON.parse(localStorage.getItem('submissions') || '[]');
       submissions.push(record);
       localStorage.setItem('submissions', JSON.stringify(submissions));
 
-      // Popup message
       alert('Data saved..');
 
-      // After saving, show the success view and populate summary
       showSummary(record);
       setView(successView);
+      history.replaceState(null, '', '/summary');
     });
 
     function showSummary(record){
@@ -244,20 +220,14 @@
     }
 
     newEntry.addEventListener('click', ()=>{
-      // clear form for new entry
-      vinInput.value = '';
-      dealerInput.value = '';
-      dateInput.value = '';
-      carNameInput.value = '';
-      carNumberInput.value = '';
-      locationInput.value = '';
+      vinInput.value = ''; dealerInput.value = ''; dateInput.value = ''; carNameInput.value = ''; carNumberInput.value = ''; locationInput.value = '';
       document.querySelector('input[name="owner"][value="Yes"]').checked = true;
       setView(vinView);
+      history.replaceState(null, '', '/vin');
     });
 
-    logout.addEventListener('click', ()=>{ localStorage.clear(); setView(loginView); });
+    logout.addEventListener('click', ()=>{ localStorage.clear(); setView(loginView); history.replaceState(null, '', '/'); });
 
-    // small helper to escape user text in summary
     function escapeHtml(unsafe){
       if(!unsafe && unsafe !== 0) return '';
       return String(unsafe).replace(/[&<>"']/g, function(m){
@@ -265,38 +235,16 @@
       });
     }
 
-    // Optional: if the user refreshes we attempt to show last submission on successView
+    // If user refreshes on a client route, Netlify will still serve index.html (see _redirects)
     window.addEventListener('DOMContentLoaded', ()=>{
       const subs = JSON.parse(localStorage.getItem('submissions') || '[]');
       if(subs.length && isLoggedIn()){
-        // if URL hash is #summary, show summary
-        if(location.hash === '#summary'){
+        if(location.hash === '#summary' || location.pathname === '/summary'){
           showSummary(subs[subs.length-1]);
           setView(successView);
         }
       }
     });
-
   </script>
-
-  <!--
-    USAGE / STRUCTURE
-    - Single file app with 4 "views": Login -> AOP -> VIN form -> Success (summary).
-    - No backend; data stored in browser localStorage (key: 'submissions').
-    - Login simply sets 'loggedIn' flag in localStorage for demo.
-    - To convert to multi-file app: split sections into separate HTML files and move the JS into a shared script.
-    - To persist to a server: replace localStorage writes with fetch() to your API endpoint.
-
-    Files (single-file demo):
-      - VIN-WebApp.html  (this file)
-
-    To make this multi-page (optional):
-      1) Create login.html, aop.html, vin.html, success.html
-      2) Move shared CSS to styles.css and shared JS to app.js
-      3) On the login page, after successful login run: window.location.href = 'aop.html'
-      4) On vin submit, after saving, redirect: window.location.href = 'success.html'
-
-    If you want, I can also split this single file into separate files and provide a ZIP structure. Ask me to "split into files".
-  -->
 </body>
 </html>
