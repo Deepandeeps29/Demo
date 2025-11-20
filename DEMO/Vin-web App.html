@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Simple VIN Web App (Single-file)</title>
+  <style>
+    /* Basic reset + container */
+    *{box-sizing:border-box;font-family:Inter, system-ui, Arial, sans-serif}
+    body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#eef2ff,#fff);}
+    .card{width:100%;max-width:520px;background:#fff;padding:24px;border-radius:12px;box-shadow:0 8px 24px rgba(20,20,50,0.08)}
+    h1{margin:0 0 12px;font-size:20px}
+    p.lead{color:#555;margin:0 0 18px}
+    label{display:block;margin:10px 0 6px;color:#333;font-weight:600}
+    input[type=text], input[type=email], input[type=password], input[type=date], select, textarea{
+      width:100%;padding:10px;border-radius:8px;border:1px solid #e6e6ef;background:#fbfbff
+    }
+    .row{display:flex;gap:12px}
+    .col{flex:1}
+    .actions{display:flex;gap:10px;margin-top:18px}
+    button{padding:10px 14px;border-radius:8px;border:0;background:#4f46e5;color:#fff;font-weight:600;cursor:pointer}
+    button.secondary{background:#6b7280}
+    .muted{color:#666;font-size:13px}
+    .hidden{display:none}
+    .center{display:flex;justify-content:center;align-items:center}
+    /* small helpers */
+    .inline{display:inline-block}
+    .radio-row{display:flex;gap:12px;align-items:center}
+    .success-badge{background:#ecfccb;color:#166534;padding:6px 10px;border-radius:999px;font-weight:700}
+    .small{font-size:13px}
+    /* simple responsive */
+    @media (max-width:480px){.card{padding:18px}}
+  </style>
+</head>
+<body>
+  <div class="card" id="app">
+    <!-- Login view -->
+    <section id="loginView">
+      <h1>Login</h1>
+      <p class="lead">Enter email and password to proceed (no backend — client-only demo).</p>
+      <label for="email">Email</label>
+      <input id="email" type="email" placeholder="you@example.com" required />
+
+      <label for="password">Password</label>
+      <input id="password" type="password" placeholder="password" required />
+
+      <div class="actions">
+        <button id="loginBtn">Login</button>
+        <button class="secondary" id="demoCredsBtn">Use demo creds</button>
+      </div>
+      <p class="muted small">This demo stores data in your browser (localStorage) and uses simple client-side routing.</p>
+    </section>
+
+    <!-- AOP view -->
+    <section id="aopView" class="hidden">
+      <h1>AOP Page</h1>
+      <p class="lead">Click AOP button to go to the VIN details page.</p>
+      <div class="center" style="margin-top:18px">
+        <button id="aopBtn">AOP</button>
+      </div>
+      <div style="margin-top:16px" class="actions">
+        <button class="secondary" id="logoutFromAop">Logout</button>
+      </div>
+    </section>
+
+    <!-- VIN form view -->
+    <section id="vinView" class="hidden">
+      <h1>VIN Details</h1>
+      <p class="lead">Fill the form and submit. A popup will confirm and you'll be redirected to the summary page.</p>
+
+      <label for="vin">1. VIN number</label>
+      <input id="vin" type="text" placeholder="Enter VIN" maxlength="17" />
+
+      <label for="dealer">2. Dealer name</label>
+      <input id="dealer" type="text" placeholder="Dealer or showroom name" />
+
+      <label for="date">3. Date</label>
+      <input id="date" type="date" />
+
+      <label for="carName">4. Car Name</label>
+      <select id="carName">
+        <option value="">-- Select car --</option>
+        <option>Ford</option>
+        <option>Audi</option>
+        <option>BMW</option>
+      </select>
+
+      <label for="carNumber">5. Car Number</label>
+      <input id="carNumber" type="text" placeholder="Registration number" />
+
+      <label>6. Car owner</label>
+      <div class="radio-row">
+        <label><input type="radio" name="owner" value="Yes" checked /> Yes</label>
+        <label><input type="radio" name="owner" value="No" /> No</label>
+      </div>
+
+      <label for="location">7. Location</label>
+      <select id="location">
+        <option value="">-- Select location --</option>
+        <option>New York</option>
+        <option>Los Angeles</option>
+        <option>Chicago</option>
+        <option>Houston</option>
+        <option>San Francisco</option>
+      </select>
+
+      <div class="actions">
+        <button id="submitVin">Submit</button>
+        <button class="secondary" id="backToAop">Back</button>
+      </div>
+    </section>
+
+    <!-- Success / Summary view -->
+    <section id="successView" class="hidden">
+      <h1>Saved</h1>
+      <p class="lead">Data saved. Here's what you submitted:</p>
+      <div id="summary"></div>
+      <div class="actions" style="margin-top:16px">
+        <button id="newEntry">New Entry</button>
+        <button class="secondary" id="logout">Logout</button>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // Simple single-file "routing" and logic
+    const loginView = document.getElementById('loginView');
+    const aopView = document.getElementById('aopView');
+    const vinView = document.getElementById('vinView');
+    const successView = document.getElementById('successView');
+
+    // inputs
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const loginBtn = document.getElementById('loginBtn');
+    const demoCredsBtn = document.getElementById('demoCredsBtn');
+
+    const aopBtn = document.getElementById('aopBtn');
+    const logoutFromAop = document.getElementById('logoutFromAop');
+
+    const vinInput = document.getElementById('vin');
+    const dealerInput = document.getElementById('dealer');
+    const dateInput = document.getElementById('date');
+    const carNameInput = document.getElementById('carName');
+    const carNumberInput = document.getElementById('carNumber');
+    const locationInput = document.getElementById('location');
+    const submitVin = document.getElementById('submitVin');
+    const backToAop = document.getElementById('backToAop');
+
+    const summary = document.getElementById('summary');
+    const newEntry = document.getElementById('newEntry');
+    const logout = document.getElementById('logout');
+
+    // tiny auth: check localStorage for "loggedIn" flag
+    function setView(view){
+      [loginView, aopView, vinView, successView].forEach(s=>s.classList.add('hidden'));
+      view.classList.remove('hidden');
+    }
+
+    function isLoggedIn(){
+      return localStorage.getItem('loggedIn') === 'true';
+    }
+
+    // init: if already logged in, show aop; else login
+    window.addEventListener('load', ()=>{
+      if(isLoggedIn()) setView(aopView);
+      else setView(loginView);
+    });
+
+    // Login action (no real auth) — just simple check
+    loginBtn.addEventListener('click', ()=>{
+      const email = emailInput.value.trim();
+      const pass = passwordInput.value.trim();
+      if(!email || !pass){
+        alert('Please enter both email and password.');
+        return;
+      }
+      // store a simple flag — remember, this is client-side demo only
+      localStorage.setItem('loggedIn','true');
+      localStorage.setItem('userEmail', email);
+      setView(aopView);
+    });
+
+    demoCredsBtn.addEventListener('click', ()=>{
+      emailInput.value = 'demo@example.com';
+      passwordInput.value = 'demo123';
+    });
+
+    // AOP button
+    aopBtn.addEventListener('click', ()=>{
+      if(!isLoggedIn()){setView(loginView); return}
+      // navigate to VIN page
+      setView(vinView);
+    });
+
+    logoutFromAop.addEventListener('click', ()=>{ localStorage.clear(); setView(loginView); });
+
+    backToAop.addEventListener('click', ()=>{ setView(aopView); });
+
+    // Submit VIN details
+    submitVin.addEventListener('click', ()=>{
+      // basic validation (make sure VIN and carName are provided)
+      const vin = vinInput.value.trim();
+      const dealer = dealerInput.value.trim();
+      const date = dateInput.value;
+      const carName = carNameInput.value;
+      const carNumber = carNumberInput.value.trim();
+      const owner = document.querySelector('input[name="owner"]:checked').value;
+      const location = locationInput.value;
+
+      if(!vin){ alert('VIN is required.'); return; }
+      if(!carName){ alert('Please select car name.'); return; }
+
+      const record = { vin, dealer, date, carName, carNumber, owner, location, savedAt: new Date().toISOString() };
+
+      // Save in localStorage as example
+      // We'll keep an array of submissions
+      const submissions = JSON.parse(localStorage.getItem('submissions') || '[]');
+      submissions.push(record);
+      localStorage.setItem('submissions', JSON.stringify(submissions));
+
+      // Popup message
+      alert('Data saved..');
+
+      // After saving, show the success view and populate summary
+      showSummary(record);
+      setView(successView);
+    });
+
+    function showSummary(record){
+      summary.innerHTML = `
+        <div style="border-radius:10px;padding:12px;background:#fbfbff;border:1px solid #efefff">
+          <p><strong>VIN:</strong> ${escapeHtml(record.vin)}</p>
+          <p><strong>Dealer:</strong> ${escapeHtml(record.dealer || '-')}</p>
+          <p><strong>Date:</strong> ${escapeHtml(record.date || '-')}</p>
+          <p><strong>Car Name:</strong> ${escapeHtml(record.carName)}</p>
+          <p><strong>Car Number:</strong> ${escapeHtml(record.carNumber || '-')}</p>
+          <p><strong>Car Owner:</strong> ${escapeHtml(record.owner)}</p>
+          <p><strong>Location:</strong> ${escapeHtml(record.location || '-')}</p>
+          <p class="muted small">Saved at: ${new Date(record.savedAt).toLocaleString()}</p>
+        </div>
+      `;
+    }
+
+    newEntry.addEventListener('click', ()=>{
+      // clear form for new entry
+      vinInput.value = '';
+      dealerInput.value = '';
+      dateInput.value = '';
+      carNameInput.value = '';
+      carNumberInput.value = '';
+      locationInput.value = '';
+      document.querySelector('input[name="owner"][value="Yes"]').checked = true;
+      setView(vinView);
+    });
+
+    logout.addEventListener('click', ()=>{ localStorage.clear(); setView(loginView); });
+
+    // small helper to escape user text in summary
+    function escapeHtml(unsafe){
+      if(!unsafe && unsafe !== 0) return '';
+      return String(unsafe).replace(/[&<>"']/g, function(m){
+        return ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#039;"})[m];
+      });
+    }
+
+    // Optional: if the user refreshes we attempt to show last submission on successView
+    window.addEventListener('DOMContentLoaded', ()=>{
+      const subs = JSON.parse(localStorage.getItem('submissions') || '[]');
+      if(subs.length && isLoggedIn()){
+        // if URL hash is #summary, show summary
+        if(location.hash === '#summary'){
+          showSummary(subs[subs.length-1]);
+          setView(successView);
+        }
+      }
+    });
+
+  </script>
+
+  <!--
+    USAGE / STRUCTURE
+    - Single file app with 4 "views": Login -> AOP -> VIN form -> Success (summary).
+    - No backend; data stored in browser localStorage (key: 'submissions').
+    - Login simply sets 'loggedIn' flag in localStorage for demo.
+    - To convert to multi-file app: split sections into separate HTML files and move the JS into a shared script.
+    - To persist to a server: replace localStorage writes with fetch() to your API endpoint.
+
+    Files (single-file demo):
+      - VIN-WebApp.html  (this file)
+
+    To make this multi-page (optional):
+      1) Create login.html, aop.html, vin.html, success.html
+      2) Move shared CSS to styles.css and shared JS to app.js
+      3) On the login page, after successful login run: window.location.href = 'aop.html'
+      4) On vin submit, after saving, redirect: window.location.href = 'success.html'
+
+    If you want, I can also split this single file into separate files and provide a ZIP structure. Ask me to "split into files".
+  -->
+</body>
+</html>
